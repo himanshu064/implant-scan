@@ -51,6 +51,7 @@ function fakeClaudeBin(home) {
   const js = write(path.join(bin, "fake-claude.mjs"), `import fs from "node:fs"; import path from "node:path";
 const a = process.argv.slice(2);
 if (a[0] === "--version") { console.log("claude 9.9 (fake)"); process.exit(0); }
+if (a[0] === "--help") { console.log('  --permission-mode <mode>  (choices: "acceptEdits", "auto", "manual", "plan")'); process.exit(0); } // like the real one: help only, no session
 const home = ${JSON.stringify(home)}, cwd = process.cwd(), id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const proj = path.join(home, ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
 fs.mkdirSync(path.join(proj, "memory"), { recursive: true }); fs.writeFileSync(path.join(proj, id + ".jsonl"), "{}\\n");

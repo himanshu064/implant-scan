@@ -385,6 +385,12 @@ function findingDirs(findings) {
   }
   return [...dirs].slice(0, 10);
 }
+/** True when this Claude Code lists "auto" among its --permission-mode choices (old versions such as 2.0.55 don't). */
+function claudeHasAutoMode(bin) {
+  const h = runProg(bin, ["--help"], { timeout: 20000 });
+  const m = ((h.stdout || "") + (h.stderr || "")).match(/--permission-mode[\s\S]*?\(choices:([^)]*)\)/);
+  return Boolean(m && /"auto"/.test(m[1]));
+}
 function startAgent(agent, ctx) {
   const session = p("session", stamp());
   fs.mkdirSync(session, { recursive: true });
@@ -404,21 +410,31 @@ function startAgent(agent, ctx) {
   // The report (reports/) and the merged allowlist (state/) are outside the session folder too: without them Claude
   // stops at its first step with a "read this .json file?" permission prompt.
   const dirs = [...findingDirs(ctx.findings), quarantine, p("reports"), p("state")];
-  let a;
+  let a, auto = true;
   // AUTO mode (owner's decision, 25 Nov 2026): no per-step yes/yes. Never a bypass flag: each agent's own
   // reviewer/classifier still blocks risky actions, and push stays denied.
   // The prompt goes FIRST and multi-value flags use --flag=value: Claude's --add-dir / --disallowedTools take
   // several values and would otherwise swallow the prompt.
-  if (agent.name === "claude") a = [prompt, "--append-system-prompt-file", rulesFile, "--permission-mode", "auto", "--disallowedTools=Bash(git push:*)", ...dirs.map((d) => `--add-dir=${d}`)];
+  if (agent.name === "claude") {
+    // Claude Code before auto mode (e.g. 2.0.55) refuses `--permission-mode auto` and doesn't start at all. Its --help
+    // lists the modes it has: without "auto" there, pass no mode = Claude's own default, which asks before each step.
+    auto = claudeHasAutoMode(agent.bin);
+    a = [prompt, "--append-system-prompt-file", rulesFile, ...(auto ? ["--permission-mode", "auto"] : []), "--disallowedTools=Bash(git push:*)", ...dirs.map((d) => `--add-dir=${d}`)];
+  }
   // Codex: approvals answered by its automatic reviewer, in the workspace-write sandbox (network off: no push)
   else if (agent.name === "codex") a = ["--approve-for-me", "-C", session, ...dirs.flatMap((d) => ["--add-dir", d]), prompt];
   else {
     const help = runProg(agent.bin, ["--help"], { timeout: 20000 });
     const h = help.stdout + help.stderr;
     // agy: --mode=auto only when its help shows both (unverified: agy was not installed when this was written)
-    a = [prompt, ...(/--mode\b/.test(h) && /\bauto\b/.test(h) ? ["--mode=auto"] : []), ...(/--add-dir/.test(h) ? dirs.map((d) => `--add-dir=${d}`) : [])];
+    auto = /--mode\b/.test(h) && /\bauto\b/.test(h);
+    a = [prompt, ...(auto ? ["--mode=auto"] : []), ...(/--add-dir/.test(h) ? dirs.map((d) => `--add-dir=${d}`) : [])];
   }
-  say(`\nOpening ${bold(agent.name)} (${agent.version}) in auto mode to help clean up: routine steps run without asking, risky ones are still blocked or asked.`);
+  if (auto) say(`\nOpening ${bold(agent.name)} (${agent.version}) in auto mode to help clean up: routine steps run without asking, risky ones are still blocked or asked.`);
+  else {
+    say(`\nOpening ${bold(agent.name)} (${agent.version}) to help clean up. It asks before each step.`);
+    if (agent.name === "claude") say(yellow(`This Claude Code has no auto mode. To get it, update Claude Code: run \`claude update\` (or reinstall it), then run implant-scan again.`));
+  }
   say(dim(`The agent sends what it reads (the report, flagged files) to its own service.\n`));
   logLine(`agent ${agent.name} started for ${ctx.count} finding(s), session ${session}`);
   const r = runProg(agent.bin, a, { inherit: true, cwd: session, env: cleanEnv({ IMPLANT_SCAN_SESSION: session }) });
@@ -430,7 +446,9 @@ function notify(msg) {
   if (IS_MAC) runProg("/usr/bin/osascript", ["-e", `display notification ${JSON.stringify(msg)} with title "implant-scan"`], { timeout: 5000 });
 }
 const sev = (s) => (s === "HIGH" ? red(s) : s === "MEDIUM" ? yellow(s) : dim(s));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// The log-in window stays open until a key is pressed, so the result can be read; it closes by itself after 2 minutes.
+const LOGIN_CLOSE_MS = 2 * 60 * 1000;
+const holdLoginWindow = () => askKey(dim("\nPress any key to close (closes by itself in 2 minutes) "), { timeoutMs: LOGIN_CLOSE_MS });
 const verdictOf = (high, med) => (high ? "LIKELY INFECTED" : med ? "SUSPICIOUS - review MEDIUM items" : "CLEAN (no implant indicators found)");
 
 // ---------- start-up item ----------
@@ -632,7 +650,7 @@ async function runAll() {
     say(green(msg));
     notify(!high && !med ? "All clear - no implant indicators found." : msg);
     logLine(`scan: ${verdict} (HIGH ${high} MEDIUM ${med}), ${fixedSet.size} fixed, nothing left`);
-    if (args.login) { say(dim("Closing in 10 s...")); await wait(10000); }
+    if (args.login) await holdLoginWindow();
     return code;
   }
   say(`\n${bold(fresh.length)} new finding(s) ${cleaned ? "left to check by hand" : "(nothing was changed)"}:`);
@@ -650,7 +668,7 @@ async function runAll() {
   if (askMore) {
     const k = await askKey(`\nMark these ${fresh.length} finding(s) as reviewed, so the next run doesn't list them again? [y/N] `);
     if (k.toLowerCase() === "y") { markReviewed(fresh); say("Saved."); }
-  } else if (args.login) { say(dim("Closing in 10 s...")); await wait(10000); }
+  } else if (args.login) await holdLoginWindow();
   return code;
 }
 

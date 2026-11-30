@@ -145,7 +145,8 @@ export const say = (...m) => console.log(...m);
 
 let pipedLines = null;
 /** One key press: returns the key ("\r" for Enter). Non-TTY: reads a line (empty line = Enter). */
-export function askKey(question) {
+/** Wait for one key. With timeoutMs, give up after that long and return null (only in a terminal: piped input never waits). */
+export function askKey(question, { timeoutMs } = {}) {
   process.stdout.write(question);
   if (!process.stdin.isTTY) {
     if (pipedLines === null) { // read all piped input once, then hand out one line per question
@@ -159,16 +160,18 @@ export function askKey(question) {
     return line === "" ? "\r" : line[0];
   }
   return new Promise((resolve) => {
-    process.stdin.setRawMode(true);
-    process.stdin.resume();
-    process.stdin.once("data", (d) => {
-      process.stdin.setRawMode(false);
-      process.stdin.pause();
+    const stop = () => { process.stdin.setRawMode(false); process.stdin.pause(); process.stdout.write("\n"); };
+    const onData = (d) => {
+      clearTimeout(timer);
+      stop();
       const k = d.toString("utf8");
-      process.stdout.write("\n");
       if (k === "\u0003") process.exit(130); // Ctrl+C
       resolve(k[0] === "\n" ? "\r" : k[0]);
-    });
+    };
+    const timer = timeoutMs ? setTimeout(() => { process.stdin.removeListener("data", onData); stop(); resolve(null); }, timeoutMs) : null;
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.once("data", onData);
   });
 }
 

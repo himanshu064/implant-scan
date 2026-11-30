@@ -71,6 +71,9 @@ quarantine, never delete; never push; ask before anything outside the allowed st
 `--permission-mode auto` and `git push` denied, Codex with `--approve-for-me`; a bypass flag is never used. The
 agent sends what it reads (the report, flagged files) to its own service.
 
+An older Claude Code without auto mode (for example 2.0.55) still opens, but asks before each step. Run
+`claude update` to get auto mode.
+
 ## Install
 
 Needs Node.js 18+ (`node --version`). No admin rights needed.
@@ -173,8 +176,8 @@ and on macOS the Login Items entry, which macOS removes itself once the plist is
 
 At log-in the window asks `Start implant scan now? [Enter] = scan | s = skip`:
 - **s** closes it.
-- **Enter** does the same as `implant-scan`, without asking anything else. The window closes by itself 10 s
-  after the end.
+- **Enter** does the same as `implant-scan`, without asking anything else. At the end the window stays open so you
+  can read the result: press any key to close it. If nobody does, it closes by itself after 2 minutes.
 
 Exit codes: `0` clean, `1` suspicious, `2` likely infected (what the scan found, before the clean-up),
 `3` installed copy failed its integrity check.

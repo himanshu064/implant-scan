@@ -6,19 +6,32 @@ import fs from "node:fs";
 import path from "node:path";
 import { tmp, write, M, pad, node, SRC, IS_WIN } from "./helpers.mjs";
 
-function fakeAgentBin(names, { brokenVersion = [] } = {}) {
+// --help as Claude Code prints it: current versions list "auto" among the --permission-mode choices; old ones (e.g.
+// 2.0.55, seen on a real Windows PC on 30 Nov 2026) don't, and refuse `--permission-mode auto` without starting.
+const HELP_NOW = `  --add-dir <directories...>            More directories Claude can access
+  --permission-mode <mode>              Permission mode to use for the session
+                                        (choices: "acceptEdits", "auto",
+                                        "bypassPermissions", "manual",
+                                        "dontAsk", "plan")`;
+const HELP_OLD = `  --add-dir <directories...>            Additional directories to allow tool access to
+  --permission-mode <mode>              Permission mode to use for the session (choices: "acceptEdits", "bypassPermissions", "default", "dontAsk", "plan")`;
+function fakeAgentBin(names, { brokenVersion = [], old = [] } = {}) {
   const bin = tmp("shimbin");
   const dumper = write(path.join(bin, "dump-args.mjs"),
-    `import fs from "node:fs";\nconst a = process.argv.slice(2);\n` +
+    `import fs from "node:fs";\nconst a = process.argv.slice(2);\nconst old = process.env.FAKE_OLD === "1";\n` +
     `if (a[0] === "--version") { if (process.env.FAKE_BROKEN === "1") process.exit(1); console.log("fake 1.0"); process.exit(0); }\n` +
-    `if (a[0] === "--help") { console.log("--add-dir"); process.exit(0); }\nfs.writeFileSync(process.env.FAKE_CALLS, JSON.stringify({ argv: a, cwd: process.cwd() }));\n`);
+    `if (a[0] === "--help") { console.log(old ? ${JSON.stringify(HELP_OLD)} : ${JSON.stringify(HELP_NOW)}); process.exit(0); }\n` +
+    `const i = a.indexOf("--permission-mode");\n` +
+    `if (old && i >= 0 && a[i + 1] === "auto") { console.error("error: option '--permission-mode <mode>' argument 'auto' is invalid."); process.exit(1); }\n` +
+    `fs.writeFileSync(process.env.FAKE_CALLS, JSON.stringify({ argv: a, cwd: process.cwd() }));\n`);
   for (const n of names) {
     const broken = brokenVersion.includes(n) ? "1" : "0";
+    const isOld = old.includes(n) ? "1" : "0";
     if (IS_WIN) {
-      write(path.join(bin, `${n}.cmd`), `@echo off\r\nset FAKE_BROKEN=${broken}\r\nset FAKE_CALLS=%FAKE_DIR%\\${n}.json\r\n"${process.execPath}" "${dumper}" %*\r\n`);
+      write(path.join(bin, `${n}.cmd`), `@echo off\r\nset FAKE_BROKEN=${broken}\r\nset FAKE_OLD=${isOld}\r\nset FAKE_CALLS=%FAKE_DIR%\\${n}.json\r\n"${process.execPath}" "${dumper}" %*\r\n`);
       write(path.join(bin, n), "#!/bin/sh\necho this POSIX shim must never be picked on Windows\nexit 1\n"); // npm's extensionless shim
     } else {
-      write(path.join(bin, n), `#!/bin/sh\nFAKE_BROKEN=${broken} FAKE_CALLS="$FAKE_DIR/${n}.json" exec "${process.execPath}" "${dumper}" "$@"\n`, 0o755);
+      write(path.join(bin, n), `#!/bin/sh\nFAKE_BROKEN=${broken} FAKE_OLD=${isOld} FAKE_CALLS="$FAKE_DIR/${n}.json" exec "${process.execPath}" "${dumper}" "$@"\n`, 0o755);
     }
   }
   return bin;
@@ -37,6 +50,17 @@ function run(bin, extraArgs = []) {
 }
 
 const NO_BYPASS = /dangerously|bypass|skip-permissions|yolo/i;
+
+test("old Claude Code without auto mode (2.0.55): still starts, with no --permission-mode (it asks), and says to update", () => {
+  const { r, read } = run(fakeAgentBin(["claude"], { old: ["claude"] }));
+  const c = read("claude");
+  assert.ok(c, "Claude did not start (it refused --permission-mode auto): " + r.out + r.err);
+  assert.ok(!c.argv.includes("--permission-mode"), "no permission mode = Claude's default, which asks: " + JSON.stringify(c.argv));
+  assert.ok(c.argv.includes("--disallowedTools=Bash(git push:*)"), "push stays denied");
+  assert.ok(!c.argv.some((a) => NO_BYPASS.test(a)), "never a bypass flag");
+  assert.match(r.out, /no auto mode/i, r.out);
+  assert.match(r.out, /claude update/, r.out);
+});
 
 test("Claude: prompt arrives as ONE intact first argument; --add-dir=<folder with a space> intact", () => {
   const { r, root, read, quarantine, reports } = run(fakeAgentBin(["claude", "codex"]));

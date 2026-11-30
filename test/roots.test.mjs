@@ -86,7 +86,7 @@ test("CLI: --roots all-drives scans every drive (not system folders) and set-roo
   assert.match(v.out, /scans\s*:\s*all-drives/);
 }, { timeout: 180000 });
 
-test("--login: after Enter nothing else is asked (git steps, mark reviewed, press a key)", () => {
+test("--login: after Enter nothing else is asked (git steps, mark reviewed); only \"press any key to close\" at the very end", () => {
   const home = tmp("lhome");
   const root = tmp("linfected");
   write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
@@ -95,8 +95,10 @@ test("--login: after Enter nothing else is asked (git steps, mark reviewed, pres
   assert.match(r.out, /Result:/, r.out + r.err);
   assert.doesNotMatch(r.out, /Run the git steps/);
   assert.doesNotMatch(r.out, /Mark these/);
-  assert.doesNotMatch(r.out, /Press any key/);
   assert.match(r.out, /Git: \d+ repo\(s\) found/, "git steps still run");
+  // the window waits for a key (or 2 minutes) only once everything is done, so the result can be read
+  assert.equal(r.out.match(/Press any key to close/g)?.length, 1, r.out);
+  assert.match(r.out.trimEnd().split("\n").pop(), /Press any key to close \(closes by itself in 2 minutes\)/, r.out);
 }, { timeout: 180000 });
 
 test("all-drives: loose scripts at the top of a drive are checked too (not videos, page files and so on)", () => {

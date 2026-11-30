@@ -222,7 +222,7 @@ test("Claude gets the prompt FIRST and multi-value flags in --flag=value form (e
   write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
   const bin = tmp("bin");
   const calls = path.join(bin, "calls.log");
-  write(path.join(bin, "claude"), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "claude 9 (fake)"; exit 0; fi\nprintf '%s\\n' "$@" > "${calls}"\n`, 0o755);
+  write(path.join(bin, "claude"), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "claude 9 (fake)"; exit 0; fi\nif [ "$1" = "--help" ]; then echo '  --permission-mode <mode>  (choices: "acceptEdits", "auto", "manual", "plan")'; exit 0; fi\nprintf '%s\\n' "$@" > "${calls}"\n`, 0o755);
   const PATH = [bin, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
   node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root, "--agent", "claude"], { env: { HOME: home, IMPLANT_SCAN_HOME: path.join(home, ".is"), PATH, IMPLANT_SCAN_ASSUME_TTY: "1" }, input: "n\n" });
   const argv = fs.readFileSync(calls, "utf8").trim().split("\n");
