@@ -88,7 +88,7 @@ Needs Node.js 18+ (`node --version`). No admin rights needed.
 3. The installer checks the release signature first. It prints the release key fingerprint; compare it with this one:
 
    ```
-   Release key fingerprint: (set at the first release)
+   Release key fingerprint: SHA256:L4Ts10ewf1WoEhBGd6YX6tqbpU6+Cx3RncxuRW6l3oc
    ```
 
 4. It installs to `~/.implant-scan` (Windows: `%LOCALAPPDATA%\implant-scan`) and adds the `implant-scan` command:
