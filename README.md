@@ -75,14 +75,26 @@ agent sends what it reads (the report, flagged files) to its own service.
 
 Needs Node.js 18+ (`node --version`). No admin rights needed.
 
-1. Download `implant-scan-vX.Y.Z.zip` from [Releases](../../releases). Optional: check its SHA-256 against `SHA256SUMS`.
-2. Unzip it, open a terminal in the unzipped folder and run the install command:
+1. Download **`implant-scan-vX.Y.Z.zip`** from the [latest release](../../releases/latest). Not "Source code (zip)":
+   that has no signed manifest, and the installer refuses it. Optional: check the zip's SHA-256 against `SHA256SUMS`.
+2. Unzip it and run the installer from the unzipped folder:
 
-   | | Install command |
-   |---|---|
-   | **macOS** (Terminal) | `node install.mjs` |
-   | **Windows** (PowerShell) | `node install.mjs` |
-   | from a source checkout (either) | `node src/install.mjs --dev` (unsigned: no integrity check, no updates) |
+   **macOS** (Terminal):
+   ```bash
+   cd ~/Downloads
+   unzip implant-scan-vX.Y.Z.zip
+   cd implant-scan-vX.Y.Z
+   node install.mjs
+   ```
+
+   **Windows** (PowerShell): first right-click the zip → Properties → tick **Unblock** → OK (or
+   `Unblock-File .\implant-scan-vX.Y.Z.zip`). Extract it to a folder that OneDrive does not sync, then:
+   ```powershell
+   cd C:\path\to\implant-scan-vX.Y.Z
+   node install.mjs
+   ```
+
+   From a source checkout (either system): `node src/install.mjs --dev` (unsigned: no integrity check, no updates).
 
    Options: `--yes` (no questions), `--no-login` (no log-in item).
 3. The installer checks the release signature first. It prints the release key fingerprint; compare it with this one:
@@ -100,7 +112,12 @@ Needs Node.js 18+ (`node --version`). No admin rights needed.
    (`~/Library/LaunchAgents/com.implant-scan.login.plist`; macOS shows a "Background Items Added" notice). Windows: a
    scheduled task "implant-scan login", or without admin rights a `HKCU\...\CurrentVersion\Run` entry.
 
-Check it: `implant-scan version`.
+Check it: open a **new** terminal window and run `implant-scan version`. It shows the version, the release key and
+`updates from : github.com/…`. On Windows, if the command isn't found, sign out and back in once.
+
+A safe first run: `implant-scan --scan-only` scans and changes nothing. A plain `implant-scan` also removes what it
+finds (originals go to quarantine). Only `--git` or `--prune-only` touches git, and that **deletes local branches
+whose GitHub branch is gone**; see [Use](#use).
 
 We don't offer `curl … | sh` installs, on purpose: that's the habit this malware relies on.
 

@@ -34,5 +34,5 @@ repo-poisoning malware family, by hand or at every log-in (macOS + Windows). Rea
      (`git push` denied), and ask before anything outside `agent-rules.md`'s allowed steps.
    - Nothing from a download is used before the signature over its manifest checks out.
    - Git always runs with hooks, fsmonitor and `ext::` off, and with every inherited `GIT_*` variable removed.
-5. Do not run `implant-scan` (full or `--prune-only`) on the user's real repo folders without saying so first: it **really deletes** local branches whose GitHub branch is gone.
+5. Do not run `implant-scan --git` or `--prune-only` on the user's real repo folders without saying so first: they **really delete** local branches whose GitHub branch is gone. A plain `implant-scan` (no `--scan-only`) doesn't touch git, but it does change files: it removes the malware it finds and moves the originals to quarantine, so say so before running that on real folders too.
 6. Commit as the repository's configured git identity. No AI co-author lines.
