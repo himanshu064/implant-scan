@@ -6,8 +6,8 @@
 //   npm run publish-release -- --key <key> --dry-run                              build and check only: no tag, no upload
 //   IMPLANT_SCAN_RELEASE_KEY=/path/to/key npm run publish-release                 key path from the environment
 //
-// It refuses unless: you are on main, nothing tracked is uncommitted, main is pushed (HEAD = origin/main), the
-// GitHub "test" workflow passed for this exact commit, and src/ changed since the last release. Then it builds and
+// It refuses unless: you are on main, nothing tracked is uncommitted, main is pushed (HEAD = origin/main), no repo
+// file contains marker text, `npm test` passes here, and src/ changed since the last release. Then it builds and
 // signs dist/v<version>/ with scripts/release.mjs, pushes the tag v<version> and creates the GitHub Release with
 // every release file, SHA256SUMS and the zip.
 import fs from "node:fs";
@@ -51,13 +51,20 @@ const head = git("rev-parse", "HEAD");
 if (head !== git("rev-parse", "origin/main")) fail("HEAD is not origin/main. Push (or pull) first, so the release is exactly what is on GitHub.");
 step(`main is pushed: ${head.slice(0, 7)}`);
 
-// ---------- tests passed on GitHub for this commit ----------
-const runs = JSON.parse(run("gh", ["run", "list", "--repo", repo, "--workflow", "test.yml", "--commit", head, "--json", "status,conclusion,url", "--limit", "5"]).stdout || "[]");
-if (!runs.length) fail(`no "test" workflow run for ${head.slice(0, 7)} yet. Wait for it on GitHub (Actions tab), then run this again.`);
-const latest = runs[0];
-if (latest.status !== "completed") fail(`the "test" workflow is still running for ${head.slice(0, 7)}: ${latest.url}`);
-if (latest.conclusion !== "success") fail(`the "test" workflow did not pass (${latest.conclusion}): ${latest.url}`);
-step(`tests passed on GitHub: ${latest.url}`);
+// ---------- checks: no marker text, npm test ----------
+const patterns = path.join(ROOT, "src", "patterns.txt");
+const scanned = ["src", "test", "scripts"].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).map((f) => path.join(ROOT, d, f))).concat(path.join(ROOT, "README.md")).filter((f) => fs.statSync(f).isFile());
+const marker = run("grep", ["-HnE", "-f", patterns, ...scanned], { allowFail: true });
+if (marker.code === 0) fail(`marker text found in repo files (build it from pieces, see CLAUDE.md):\n${marker.stdout.trim()}`);
+if (marker.code !== 1) fail(`the marker check could not run:\n${marker.stderr.trim()}`);
+step("no marker text in repo files");
+console.log("- npm test (a few minutes) ...");
+const npm = which("npm");
+if (!npm) fail("npm is not installed.");
+const t = run(npm, ["test"], { allowFail: true, timeout: 30 * 60000 });
+const summary = (t.stdout + t.stderr).split("\n").filter((l) => /^ℹ (tests|pass|fail|skipped) /.test(l)).join(", ");
+if (t.code !== 0) fail(`npm test failed (${summary}). Run \`npm test\` to see which test.`);
+step(`npm test passed (${summary})`);
 
 // ---------- version ----------
 const tags = git("tag", "--list", "v*", "--sort=-v:refname").split("\n").filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
