@@ -12,11 +12,15 @@ import { tmp, write, M, pad, node, SRC, IS_WIN } from "./helpers.mjs";
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const waitFor = (cond, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { if (cond()) return true; sleep(250); } return cond(); };
 
-/** Every file and folder under dir, with a hash of each file: two equal snapshots = nothing added, changed or left. */
+/** Every file and folder under dir, with a hash of each file: two equal snapshots = nothing added, changed or left.
+ *  A folder that can't be read (on macOS/Linux a locked quarantine folder is chmod 000) is listed as "locked". */
 function snapshot(dir) {
   const out = {};
   const walk = (d) => {
-    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); }
+    catch (e) { if (e.code !== "EACCES" && e.code !== "EPERM") throw e; out[path.relative(dir, d).split(path.sep).join("/") + "/"] = "locked"; return; }
+    for (const e of entries) {
       const f = path.join(d, e.name);
       const rel = path.relative(dir, f).split(path.sep).join("/");
       if (e.isDirectory()) { out[rel + "/"] = "dir"; walk(f); }

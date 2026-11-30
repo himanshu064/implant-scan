@@ -224,7 +224,7 @@ test("Claude gets the prompt FIRST and multi-value flags in --flag=value form (e
   const calls = path.join(bin, "calls.log");
   write(path.join(bin, "claude"), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "claude 9 (fake)"; exit 0; fi\nprintf '%s\\n' "$@" > "${calls}"\n`, 0o755);
   const PATH = [bin, path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
-  node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root], { env: { HOME: home, IMPLANT_SCAN_HOME: path.join(home, ".is"), PATH, IMPLANT_SCAN_ASSUME_TTY: "1" }, input: "n\n" });
+  node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root, "--agent", "claude"], { env: { HOME: home, IMPLANT_SCAN_HOME: path.join(home, ".is"), PATH, IMPLANT_SCAN_ASSUME_TTY: "1" }, input: "n\n" });
   const argv = fs.readFileSync(calls, "utf8").trim().split("\n");
   assert.match(argv[0], /new finding/, "prompt must be the first argument");
   assert.ok(argv.includes("--permission-mode") && argv[argv.indexOf("--permission-mode") + 1] === "auto");
