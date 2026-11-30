@@ -1,0 +1,18 @@
+[^ ] {100,}(var |let |const |function|\(function|\(async|!function|global\.|global\[|eval\(|require\()
+^ {100,}(function [A-Za-z_$]{8,}|var bx = )
+global\[ *['"]!['"] *\] *=
+global\.i *= *['"]A[0-9]
+npm-w[s]
+q4FZkx[X]
+/0x/cl[s]
+x-payload-b6[4]
+95\.135\.181\.
+MHhhNTZmNjEzRDh[F]
+var +bx *= *['"]-[0-9]+-[0-9]
+node +(\./)?init( |&|"|$)
+nohup +nod[e]
+Start-Process +nod[e]
+startAp[i]
+"runOn" *: *"folderOpen"
+"task\.allowAutomaticTasks" *: *"on"
+^config\.bat$

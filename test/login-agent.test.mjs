@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { tmp, write, M, pad, node, SRC, IS_MAC, IS_WIN } from "./helpers.mjs";
+
+const envFor = (home, extra = {}) => ({ HOME: home, USERPROFILE: home, IMPLANT_SCAN_HOME: path.join(home, ".implant-scan"), ...extra });
+
+test("--login: pressing s skips everything; Enter goes on to the scan", () => {
+  const home = tmp("login");
+  const skip = node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--roots", tmp("empty")], { env: envFor(home), input: "s\n" });
+  assert.equal(skip.code, 0, skip.out + skip.err);
+  assert.match(skip.out, /Start implant scan now\?/);
+  assert.match(skip.out, /Skipped/);
+  assert.doesNotMatch(skip.out, /Scanning/);
+  const go = node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--roots", tmp("empty")], { env: envFor(home), input: "\n" });
+  assert.match(go.out, /Scanning/);
+  assert.match(go.out, /Result:/);
+}, { timeout: 120000 });
+
+test("macOS log-in item: valid plist, runs /bin/zsh (not node/osascript), and the scanner does not flag it", { skip: !IS_MAC }, () => {
+  const home = tmp("lahome"); // a throwaway HOME: nothing is loaded into launchd
+  const r = node(path.join(SRC, "cli.mjs"), ["install-login"], { env: envFor(home) });
+  assert.equal(r.code, 0, r.out + r.err);
+  const plist = path.join(home, "Library", "LaunchAgents", "com.implant-scan.login.plist");
+  assert.ok(fs.existsSync(plist));
+  assert.equal(spawnSync("plutil", ["-lint", plist], { encoding: "utf8" }).status, 0);
+  const txt = fs.readFileSync(plist, "utf8");
+  assert.match(txt, /<string>\/bin\/zsh<\/string>/);
+  assert.match(txt, /<key>RunAtLoad<\/key><true\/>/);
+  const cmd = fs.readFileSync(path.join(home, ".implant-scan", "login", "implant-scan-login.command"), "utf8");
+  assert.ok(cmd.includes(`'${process.execPath}'`), "absolute node path (single-quoted), so the minimal launchd PATH does not matter");
+  assert.match(cmd, /^unset NODE_OPTIONS$/m, "an inherited NODE_OPTIONS cannot inject code before the integrity check");
+  for (const f of ["implant-scan-login.command", "login.sh"]) assert.equal(spawnSync("/bin/zsh", ["-n", path.join(home, ".implant-scan", "login", f)]).status, 0, `${f} is valid zsh`);
+  assert.ok((fs.statSync(path.join(home, ".implant-scan", "login", "login.sh")).mode & 0o111) !== 0, "login.sh is executable");
+  // the scanner looks at HOME/Library/LaunchAgents: our item must not be reported
+  const base = path.join(tmp("rep"), "r");
+  node(path.join(SRC, "implant-scan.mjs"), [tmp("empty"), "--quiet", "--report", base], { env: { HOME: home } });
+  const rep = JSON.parse(fs.readFileSync(base + ".json", "utf8"));
+  assert.ok(!rep.findings.some((f) => f.category === "autostart" && f.where.includes("com.implant-scan")), JSON.stringify(rep.findings));
+  const u = node(path.join(SRC, "cli.mjs"), ["uninstall-login"], { env: envFor(home) });
+  assert.equal(u.code, 0);
+  assert.ok(!fs.existsSync(plist));
+}, { timeout: 120000 });
+
+// ---- AI agent fallback, with fake agent programs (POSIX shell scripts) ----
+function fakeAgents(spec) {
+  const bin = tmp("bin");
+  const calls = path.join(bin, "calls.log");
+  for (const [name, ok] of Object.entries(spec)) {
+    write(path.join(bin, name), `#!/bin/sh\nif [ "$1" = "--version" ]; then ${ok ? `echo "${name} 9.9 (fake)"; exit 0` : "exit 1"}; fi\nif [ "$1" = "--help" ]; then echo "--add-dir"; exit 0; fi\nprintf '%s\\n' "${name}" "$@" > "${calls}"\nexit 0\n`, 0o755);
+  }
+  return { bin, calls };
+}
+function runWithAgents(spec, extra = []) {
+  const home = tmp("aghome");
+  const root = tmp("infected");
+  write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
+  const { bin, calls } = fakeAgents(spec);
+  const PATH = [bin, path.dirname(process.execPath), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(path.delimiter);
+  const r = node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root, ...(extra.includes("--agent") ? [] : ["--agent", "auto"]), ...extra], { env: envFor(home, { PATH, IMPLANT_SCAN_ASSUME_TTY: "1" }), input: "n\n" });
+  const argv = fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").trim().split("\n") : [];
+  return { r, argv, home };
+}
+
+test("agent order: Claude Code first, with our rules file and the flagged folder; never a bypass flag", { skip: IS_WIN }, () => {
+  const { r, argv } = runWithAgents({ claude: true, codex: true });
+  assert.equal(argv[0], "claude", r.out + r.err);
+  assert.match(argv[1], /found [1-9][0-9]* new finding\(s\)/, "prompt first"); // other processes on the machine may add findings
+  assert.ok(argv.includes("--append-system-prompt-file"));
+  assert.ok(argv[argv.indexOf("--append-system-prompt-file") + 1].endsWith("AGENTS.md"));
+  assert.ok(argv.some((a) => a.startsWith("--add-dir=")));
+  assert.ok(!argv.some((a) => /dangerously|bypass|skip-permissions/i.test(a)));
+}, { timeout: 120000 });
+
+test("agent fallback: Claude missing/broken -> Codex with auto-review in the workspace sandbox", { skip: IS_WIN }, () => {
+  const { r, argv } = runWithAgents({ claude: false, codex: true });
+  assert.equal(argv[0], "codex", r.out + r.err);
+  assert.deepEqual(argv.slice(1, 3), ["--approve-for-me", "-C"]);
+  assert.ok(fs.existsSync(path.join(argv[3], "AGENTS.md")), "rules written as AGENTS.md in Codex's folder");
+  assert.ok(!argv.some((a) => /dangerously|bypass|skip-permissions|yolo/i.test(a)));
+}, { timeout: 120000 });
+
+test("agent fallback: only agy -> agy; --agent codex overrides the order; none -> report only", { skip: IS_WIN }, () => {
+  assert.equal(runWithAgents({ agy: true }).argv[0], "agy");
+  assert.equal(runWithAgents({ claude: true, codex: true }, ["--agent", "codex"]).argv[0], "codex");
+  const none = runWithAgents({});
+  assert.equal(none.argv.length, 0);
+  assert.match(none.r.out, /No AI agent \(claude, codex, agy\) is installed/);
+}, { timeout: 240000 });
+
+test("reviewed findings are not raised again on the next run", { skip: IS_WIN }, () => {
+  const home = tmp("rvhome");
+  const root = tmp("infected");
+  write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
+  const PATH = [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
+  const env = envFor(home, { PATH, IMPLANT_SCAN_ASSUME_TTY: "1" });
+  const first = node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root], { env, input: "y\n" });
+  assert.match(first.out, /[1-9][0-9]* new finding/);
+  const second = node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root], { env, input: "\n" });
+  // other processes on the machine come and go, so only our fixture file is checked
+  assert.match(second.out, /HIGH [1-9]/, "the finding still exists...");
+  assert.doesNotMatch(second.out.split("Result:")[1], /tailwind\.config\.js/, "...but it is not raised as new again");
+}, { timeout: 120000 });

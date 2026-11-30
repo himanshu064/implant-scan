@@ -1,0 +1,13 @@
+# Internal plan and evidence: names client repos, accounts and local paths. NEVER publish.
+private/
+# Build output and signing keys
+dist/
+*.key
+node_modules/
+.DS_Store
+
+# Local Claude Code setup (skills copied for the Windows hand-off)
+.claude/
+
+# Proof-run results: details of the PC they ran on (user name, paths, tools). Keep local.
+windows-pc-proof/*-result.txt
