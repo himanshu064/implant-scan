@@ -182,6 +182,11 @@ At log-in the window asks `Start implant scan now? [Enter] = scan | s = skip`:
 Exit codes: `0` clean, `1` suspicious, `2` likely infected (what the scan found, before the clean-up),
 `3` installed copy failed its integrity check.
 
+Our own detector code (older scanner versions, evidence tests) contains marker text on purpose. Its hashes are
+listed in `known-detectors.json`, which is signed with every release, so exact copies are hidden from the results
+wherever they are. A changed copy no longer matches and is reported again. A file someone else wrote (another
+team's test, for example) is not listed: read it, then use `implant-scan allow <file>`.
+
 To put a file back from quarantine: find it in `manifest.json` in the quarantine folder (`~/.implant-scan/quarantine`,
 Windows: `%LOCALAPPDATA%\implant-scan\quarantine`) and copy the `copy` file back to its `original` path.
 

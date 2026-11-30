@@ -9,7 +9,8 @@
     "test": "node --test --test-concurrency=4 \"test/*.test.mjs\"",
     "scan": "node src/implant-scan.mjs",
     "start": "node src/cli.mjs",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "publish-release": "node scripts/publish.mjs"
   },
   "license": "UNLICENSED"
 }

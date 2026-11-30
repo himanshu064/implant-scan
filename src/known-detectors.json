@@ -1,0 +1,15 @@
+{
+  "note": "Our own detector code that contains marker text on purpose (older scanner versions, evidence tests). Signed with every release. The scanner hides exact copies of these files (matched by SHA-256) wherever they are; a changed copy is reported again. Add an entry only after reading the whole file.",
+  "sha256": [
+    {
+      "sha256": "d00681555a8a75c84703a6aafb2de20e1d151d855e3e0b34c78239620d8e1a30",
+      "name": "implant-scan.mjs (first single-file scanner, 19 Nov 2026, 391 lines)",
+      "checked": "2026-11-30: read-only system queries (ps, lsof, netstat, crontab, reg query, schtasks, codesign --verify), writes only its report; no network, no eval"
+    },
+    {
+      "sha256": "b8368d481a641075e2e56f65edf90628a0d4f4453265b1e7cc8c3910b5aae24b",
+      "name": "03-launchagent-selfflag-test.mjs (evidence test, 23 Nov 2026, 17 lines)",
+      "checked": "2026-11-30: tests the scanner's regexes on sample plist text and prints the result; no file, process or network access"
+    }
+  ]
+}

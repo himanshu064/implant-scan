@@ -11,7 +11,7 @@ export const IS_MAC = process.platform === "darwin";
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** Files that make up a release, all flat in one folder. */
-export const RELEASE_FILES = ["implant-scan.mjs", "cli.mjs", "lib.mjs", "install.mjs", "patterns.txt", "agent-rules.md", "clean.mjs", "uninstall.mjs", "release.json", "public-key.pem"];
+export const RELEASE_FILES = ["implant-scan.mjs", "cli.mjs", "lib.mjs", "install.mjs", "patterns.txt", "agent-rules.md", "clean.mjs", "uninstall.mjs", "release.json", "public-key.pem", "known-detectors.json"];
 
 /** Install folder: ~/.implant-scan (Windows: %LOCALAPPDATA%\implant-scan). IMPLANT_SCAN_HOME overrides (tests). */
 export function homeDir() {
@@ -20,6 +20,13 @@ export function homeDir() {
   return path.join(os.homedir(), ".implant-scan");
 }
 export const p = (...a) => path.join(homeDir(), ...a);
+
+/** SHA-256 hashes from a release folder's known-detectors.json (our own detector code). Bad or missing file: none. */
+export function knownDetectorHashes(dir) {
+  const list = readJson(path.join(dir, "known-detectors.json"), null)?.sha256;
+  if (!Array.isArray(list)) return [];
+  return list.map((e) => (typeof e === "string" ? e : e?.sha256)).filter((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h));
+}
 
 export function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }

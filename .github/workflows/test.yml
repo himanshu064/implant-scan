@@ -1,0 +1,33 @@
+# Runs the tests on every push to main and on pull requests. `npm run publish-release` (on the signing machine) only
+# publishes a commit after this workflow passed for it. The signing key is never stored on GitHub.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: No marker text in repo files
+        run: |
+          found=0
+          for f in src/* test/* scripts/* README.md; do
+            if grep -HnE -f src/patterns.txt "$f"; then found=1; fi
+          done
+          exit $found
+      - name: npm test
+        run: npm test

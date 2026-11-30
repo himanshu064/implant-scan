@@ -20,7 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  IS_WIN, IS_MAC, HERE, SAFE_NAME, homeDir, p, readJson, writeJson, loadConfig, saveConfig, mkdirTracked, sha256, sha256File,
+  IS_WIN, IS_MAC, HERE, SAFE_NAME, homeDir, p, readJson, knownDetectorHashes, writeJson, loadConfig, saveConfig, mkdirTracked, sha256, sha256File,
   keyFingerprint, verifyBuffer, verifyFolder, cmpVersion, which, runProg, isAllDrives, listDrives, expandRoots, red, green, yellow, dim, bold, say, askKey, logLine,
 } from "./lib.mjs";
 import { unlockTree, removeFromWinPath, removeCreatedDirs, removeClaudeTraces, removeCodexTraces } from "./uninstall.mjs";
@@ -335,6 +335,8 @@ function trustedHashes() {
   for (const dir of [HERE, ...(previousIsTrusted() ? [p("previous")] : [])]) {
     const m = readJson(path.join(dir, "manifest.json"), null);
     for (const h of Object.values(m?.files || {})) set.add(h);
+    // only trusted because the signed manifest covers known-detectors.json (checkIntegrity / previousIsTrusted)
+    if (m?.files?.["known-detectors.json"]) for (const h of knownDetectorHashes(dir)) set.add(h);
   }
   for (const e of readJson(p("allowlist.json"), { sha256: [] }).sha256 || []) set.add(typeof e === "string" ? e : e.sha256);
   return [...set].filter(Boolean);
