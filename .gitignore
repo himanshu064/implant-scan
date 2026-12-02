@@ -8,6 +8,3 @@ node_modules/
 
 # Local Claude Code setup (skills copied for the Windows hand-off)
 .claude/
-
-# Proof-run results: details of the PC they ran on (user name, paths, tools). Keep local.
-windows-pc-proof/*-result.txt
