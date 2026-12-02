@@ -38,9 +38,9 @@ Download the zip from the latest release:
 
 **https://github.com/himanshu064/implant-scan/releases/latest**
 
-On that page, under **Assets**, click **`implant-scan-v1.0.3.zip`** (the version number may be higher).
-Direct link for v1.0.3:
-https://github.com/himanshu064/implant-scan/releases/download/v1.0.3/implant-scan-v1.0.3.zip
+On that page, under **Assets**, click **`implant-scan-v1.0.4.zip`** (the version number may be higher).
+Direct link for v1.0.4:
+https://github.com/himanshu064/implant-scan/releases/download/v1.0.4/implant-scan-v1.0.4.zip
 
 Don't download **"Source code (zip)"**. It isn't signed, and the installer will refuse it.
 
@@ -52,8 +52,8 @@ You don't need WinRAR or any other tool. macOS and Windows can both unzip it.
 
 ```bash
 cd ~/Downloads
-unzip implant-scan-v1.0.3.zip
-cd implant-scan-v1.0.3
+unzip implant-scan-v1.0.4.zip
+cd implant-scan-v1.0.4
 node install.mjs
 ```
 
@@ -63,9 +63,9 @@ node install.mjs
 
 ```powershell
 cd $HOME\Downloads
-Unblock-File .\implant-scan-v1.0.3.zip
-Expand-Archive .\implant-scan-v1.0.3.zip -DestinationPath .
-cd .\implant-scan-v1.0.3
+Unblock-File .\implant-scan-v1.0.4.zip
+Expand-Archive .\implant-scan-v1.0.4.zip -DestinationPath .
+cd .\implant-scan-v1.0.4
 node install.mjs
 ```
 
