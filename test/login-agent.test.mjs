@@ -7,14 +7,10 @@ import { tmp, write, M, pad, node, SRC, IS_MAC, IS_WIN } from "./helpers.mjs";
 
 const envFor = (home, extra = {}) => ({ HOME: home, USERPROFILE: home, IMPLANT_SCAN_HOME: path.join(home, ".implant-scan"), ...extra });
 
-test("--login: pressing s skips everything; Enter goes on to the scan", () => {
+test("--login: scans at once, asks nothing before the scan (no \"scan or skip\", no Enter)", () => {
   const home = tmp("login");
-  const skip = node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--roots", tmp("empty")], { env: envFor(home), input: "s\n" });
-  assert.equal(skip.code, 0, skip.out + skip.err);
-  assert.match(skip.out, /Start implant scan now\?/);
-  assert.match(skip.out, /Skipped/);
-  assert.doesNotMatch(skip.out, /Scanning/);
-  const go = node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--roots", tmp("empty")], { env: envFor(home), input: "\n" });
+  const go = node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--agent", "none", "--roots", tmp("empty")], { env: envFor(home) });
+  assert.doesNotMatch(go.out, /Start implant scan now|scan or skip|\[Enter\] = scan/i, go.out);
   assert.match(go.out, /Scanning/);
   assert.match(go.out, /Result:/);
 }, { timeout: 120000 });
@@ -32,6 +28,8 @@ test("macOS log-in item: valid plist, runs /bin/zsh (not node/osascript), and th
   const cmd = fs.readFileSync(path.join(home, ".implant-scan", "login", "implant-scan-login.command"), "utf8");
   assert.ok(cmd.includes(`'${process.execPath}'`), "absolute node path (single-quoted), so the minimal launchd PATH does not matter");
   assert.match(cmd, /^unset NODE_OPTIONS$/m, "an inherited NODE_OPTIONS cannot inject code before the integrity check");
+  assert.match(cmd, /--login --agent auto\n/, "the boot job always runs with --agent auto");
+  assert.match(cmd, /^export IMPLANT_SCAN_LOGIN_WINDOW=1$/m, "marks the boot window, so only that window is ever closed");
   for (const f of ["implant-scan-login.command", "login.sh"]) assert.equal(spawnSync("/bin/zsh", ["-n", path.join(home, ".implant-scan", "login", f)]).status, 0, `${f} is valid zsh`);
   assert.ok((fs.statSync(path.join(home, ".implant-scan", "login", "login.sh")).mode & 0o111) !== 0, "login.sh is executable");
   // the scanner looks at HOME/Library/LaunchAgents: our item must not be reported
@@ -90,16 +88,53 @@ test("agent fallback: only agy -> agy; --agent codex overrides the order; none -
   assert.match(none.r.out, /No AI agent \(claude, codex, agy\) is installed/);
 }, { timeout: 240000 });
 
-test("reviewed findings are not raised again on the next run", { skip: IS_WIN }, () => {
+test("no \"mark as reviewed\" question: every finding is listed again on every run", { skip: IS_WIN }, () => {
   const home = tmp("rvhome");
   const root = tmp("infected");
   write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
   const PATH = [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
   const env = envFor(home, { PATH, IMPLANT_SCAN_ASSUME_TTY: "1" });
   const first = node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root], { env, input: "y\n" });
-  assert.match(first.out, /[1-9][0-9]* new finding/);
-  const second = node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root], { env, input: "\n" });
+  assert.match(first.out, /[1-9][0-9]* (new )?finding/);
+  assert.doesNotMatch(first.out, /Mark these|as reviewed/i, "nothing is asked after the scan");
+  const second = node(path.join(SRC, "cli.mjs"), ["--scan-only", "--no-update", "--roots", root], { env });
+  assert.doesNotMatch(second.out, /Mark these|as reviewed/i, "nothing is asked after the scan");
   // other processes on the machine come and go, so only our fixture file is checked
-  assert.match(second.out, /HIGH [1-9]/, "the finding still exists...");
-  assert.doesNotMatch(second.out.split("Result:")[1], /tailwind\.config\.js/, "...but it is not raised as new again");
+  assert.match(second.out.split("Result:")[1], /tailwind\.config\.js/, "the same finding is listed again");
+}, { timeout: 120000 });
+
+test("--login without --agent opens the agent (auto): Claude first", { skip: IS_WIN }, () => {
+  const home = tmp("lagent");
+  const root = tmp("linf");
+  write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
+  const { bin, calls } = fakeAgents({ claude: true, codex: true });
+  const PATH = [bin, path.dirname(process.execPath), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(path.delimiter);
+  const r = node(path.join(SRC, "cli.mjs"), ["--login", "--scan-only", "--no-update", "--roots", root], { env: envFor(home, { PATH, IMPLANT_SCAN_ASSUME_TTY: "1" }), input: "\n" });
+  const argv = fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").trim().split("\n") : [];
+  assert.equal(argv[0], "claude", "agent must start at log-in without --agent: " + r.out + r.err);
+}, { timeout: 120000 });
+
+test("an older log-in script (no --agent auto, no window marker) is brought up to date by the next log-in run", { skip: !IS_MAC }, () => {
+  const home = tmp("lrefresh");
+  assert.equal(node(path.join(SRC, "cli.mjs"), ["install-login"], { env: envFor(home) }).code, 0);
+  const cmd = path.join(home, ".implant-scan", "login", "implant-scan-login.command");
+  const fresh = fs.readFileSync(cmd, "utf8");
+  // what an install from before this change wrote
+  fs.writeFileSync(cmd, fresh.replace("export IMPLANT_SCAN_LOGIN_WINDOW=1\n", "").replace(" --login --agent auto", " --login"));
+  node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--agent", "none", "--roots", tmp("empty")], { env: envFor(home), input: "\n" });
+  assert.equal(fs.readFileSync(cmd, "utf8"), fresh, "the log-in run must rewrite its own outdated script");
+  // no log-in item installed: a log-in run must not create one
+  const home2 = tmp("lnone");
+  node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--agent", "none", "--roots", tmp("empty")], { env: envFor(home2), input: "\n" });
+  assert.ok(!fs.existsSync(path.join(home2, ".implant-scan", "login", "implant-scan-login.command")), "nothing is created when no log-in item exists");
+}, { timeout: 120000 });
+
+test("a log-in run never rewrites a log-in item that runs a different copy of implant-scan", { skip: !IS_MAC }, () => {
+  const home = tmp("lother");
+  assert.equal(node(path.join(SRC, "cli.mjs"), ["install-login"], { env: envFor(home) }).code, 0);
+  const cmd = path.join(home, ".implant-scan", "login", "implant-scan-login.command");
+  const other = "#!/bin/zsh\nunset NODE_OPTIONS\nexec '/usr/bin/true' '/somewhere/else/cli.mjs' --login\n";
+  fs.writeFileSync(cmd, other);
+  node(path.join(SRC, "cli.mjs"), ["--login", "--no-update", "--scan-only", "--agent", "none", "--roots", tmp("empty")], { env: envFor(home), input: "\n" });
+  assert.equal(fs.readFileSync(cmd, "utf8"), other);
 }, { timeout: 120000 });

@@ -86,12 +86,12 @@ test("CLI: --roots all-drives scans every drive (not system folders) and set-roo
   assert.match(v.out, /scans\s*:\s*all-drives/);
 }, { timeout: 180000 });
 
-test("--login: after Enter nothing else is asked (git steps, mark reviewed); only \"press any key to close\" at the very end", () => {
+test("--login: nothing is asked (no scan-or-skip, no git steps); only \"press any key to close\" at the very end", () => {
   const home = tmp("lhome");
   const root = tmp("linfected");
   write(path.join(root, "app", "tailwind.config.js"), "module.exports = {};" + pad(199) + M.bx + "\n");
   const r = node(path.join(SRC, "cli.mjs"), ["--login", "--git", "--no-update", "--agent", "none", "--roots", root], { env: envFor(home, { IMPLANT_SCAN_ASSUME_TTY: "1" }), input: "\n" });
-  assert.match(r.out, /Start implant scan now\?/);
+  assert.doesNotMatch(r.out, /Start implant scan now\?/, "the boot run asks nothing before the scan");
   assert.match(r.out, /Result:/, r.out + r.err);
   assert.doesNotMatch(r.out, /Run the git steps/);
   assert.doesNotMatch(r.out, /Mark these/);

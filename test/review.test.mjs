@@ -149,10 +149,10 @@ test("H1: reviewing one poisoned commit does not hide a different, later one on 
   s.poison("tailwind.config.js", "module.exports = {};" + pad(199) + M.bx + "\n");
   // --agent none, so the PATH can stay complete (on Windows, git lives in folders a hand-made PATH would miss)
   const tty = { IMPLANT_SCAN_ASSUME_TTY: "1" };
-  const first = cliRun(s.home, s.env, ["--git", "--agent", "none"], "\ny\n", tty); // Enter = run git steps, y = mark reviewed
+  const first = cliRun(s.home, s.env, ["--git", "--agent", "none"], "\n", tty); // Enter = run git steps
   assert.match(first.out, /new-commit/, first.out);
   s.poison("postcss.config.mjs", "export default {};" + pad(150) + M.loaderTag + "\n", "chore: tweak");
-  const second = cliRun(s.home, s.env, ["--git", "--agent", "none"], "\nn\n", tty);
+  const second = cliRun(s.home, s.env, ["--git", "--agent", "none"], "\n", tty);
   assert.match(second.out, /new-commit[^\n]*\n[^\n]*postcss\.config\.mjs|postcss\.config\.mjs/, "the new poisoned commit must be raised: " + second.out);
   assert.doesNotMatch(second.out, /Nothing new since your last review/);
 });

@@ -1,7 +1,7 @@
 # implant-scan
 
-Finds and removes a Node.js implant / repo-poisoning malware family. Run it by hand, or let it ask
-**"scan or skip"** every time you log in. macOS and Windows (Linux: basic support). No dependencies, no account,
+Finds and removes a Node.js implant / repo-poisoning malware family. Run it by hand, or let it
+**scan every time you log in** (Esc stops it). macOS and Windows (Linux: basic support). No dependencies, no account,
 no login. **Nothing leaves your machine** except `git fetch` (only with `--git`) and the update check against this repo's GitHub Releases.
 If you let an AI agent help with the clean-up (below), that agent sends what it reads (the report, flagged files) to
 its own service, as it always does.
@@ -111,7 +111,7 @@ Needs Node.js 18+ (`node --version`). No admin rights needed.
      to `~/.zshrc`);
    - Windows: `%LOCALAPPDATA%\implant-scan\bin` is added to your user PATH. Open a new PowerShell window.
 5. Unless you answer `n` (or pass `--no-login`), it sets up the **log-in item**: it is not a background service, it
-   only opens one window at log-in that asks "scan or skip". macOS: a LaunchAgent
+   only opens one window at log-in that scans at once, with `--agent auto` (Esc stops the scan). macOS: a LaunchAgent
    (`~/Library/LaunchAgents/com.implant-scan.login.plist`; macOS shows a "Background Items Added" notice). Windows: a
    scheduled task "implant-scan login", or without admin rights a `HKCU\...\CurrentVersion\Run` entry.
 
@@ -138,12 +138,16 @@ It removes **everything** install and the tool created, and asks nothing:
 |---|---|---|
 | log-in item | `~/Library/LaunchAgents/com.implant-scan.login.plist` (and unloads it) | scheduled task "implant-scan login" or the `HKCU\…\Run` value, and its Task Manager "Startup apps" flag |
 | the command | `~/.local/bin/implant-scan` | `%LOCALAPPDATA%\implant-scan\bin`, and its entry in your user PATH |
-| install folder, with config, reports, logs, state, quarantine | `~/.implant-scan` | `%LOCALAPPDATA%\implant-scan` |
+| install folder, with config, logs, state, quarantine | `~/.implant-scan` | `%LOCALAPPDATA%\implant-scan` |
+| scan reports | `~/Desktop/implant-scan-reports` | `Desktop\implant-scan-reports` (or `OneDrive\Desktop\…`) |
 | folders the installer created | e.g. `~/.local/bin`, `~/Library/LaunchAgents`, if they are empty now | - |
 | AI agent records of implant-scan's own sessions | Claude Code: the session's folders in `~/.claude/projects`, `file-history`, `session-env`, its lines in `~/.claude/history.jsonl` and its entries in `~/.claude.json`. Codex: its session files. | same |
 
 The quarantine holds the original of every file the clean-up changed or removed: to keep those backups, use
 `implant-scan uninstall --keep-quarantine`.
+
+Scan reports are saved on your Desktop, in `implant-scan-reports` (on Windows, wherever Windows keeps your Desktop,
+for example in OneDrive). Uninstall removes that folder too: copy any report you want to keep first.
 
 If the `implant-scan` command no longer works, run the installed copy directly:
 
@@ -169,15 +173,18 @@ and on macOS the Login Items entry, which macOS removes itself once the plist is
 | `implant-scan --agent claude\|codex\|agy\|auto` | also open an AI agent for what is left |
 | `implant-scan set-roots ~/work,~/clients` | scan only these folders from now on (saved); `set-roots all-drives` goes back to the default |
 | `implant-scan --roots ~/work` | other folders, for this run only |
-| `implant-scan install-login` / `uninstall-login` | the "scan or skip" window at every log-in |
+| `implant-scan install-login` / `uninstall-login` | the scan window at every log-in |
 | `implant-scan uninstall` | remove implant-scan and everything it created (`--keep-quarantine` keeps the backups) |
 | `implant-scan allow <file>` | trust this exact file (by SHA-256) |
 | `implant-scan version` | version, release key, update source, agents found |
 
-At log-in the window asks `Start implant scan now? [Enter] = scan | s = skip`:
-- **s** closes it.
-- **Enter** does the same as `implant-scan`, without asking anything else. At the end the window stays open so you
-  can read the result: press any key to close it. If nobody does, it closes by itself after 2 minutes.
+At log-in the window starts `implant-scan --agent auto` at once, without asking anything:
+- **Esc** while it scans stops the scan, counts down `Closing in 5 4 3 2 1` and closes the window.
+- Otherwise it does the same as `implant-scan --agent auto`: when findings are left, Claude Code (or Codex, or agy)
+  opens in that window to help clean up. At the end the window stays open so you can read the result: press any key
+  to close it. If nobody does, it closes by itself after 2 minutes.
+- A log-in item set up by an older version updates its own script at a log-in run of this version (or run
+  `implant-scan install-login` once to do it now).
 
 Exit codes: `0` clean, `1` suspicious, `2` likely infected (what the scan found, before the clean-up),
 `3` installed copy failed its integrity check.

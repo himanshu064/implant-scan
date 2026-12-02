@@ -32,8 +32,9 @@ function signedInstall(knownHashes) {
 
 function scanWithCli(inst, home, root) {
   const r = spawnSync(process.execPath, [path.join(inst, "cli.mjs"), "--scan-only", "--yes", "--no-update", "--roots", root], { env: { ...process.env, ...homeEnv(home) }, encoding: "utf8", timeout: 300000 });
-  const reports = fs.readdirSync(path.join(inst, "reports")).filter((f) => f.endsWith(".json") && !f.endsWith("-all.json")).sort();
-  const report = JSON.parse(fs.readFileSync(path.join(inst, "reports", reports.at(-1)), "utf8"));
+  const dir = path.join(home, "Desktop", "implant-scan-reports");
+  const reports = fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !f.endsWith("-all.json")).sort();
+  const report = JSON.parse(fs.readFileSync(path.join(dir, reports.at(-1)), "utf8"));
   return { code: r.status, out: (r.stdout || "") + (r.stderr || ""), inside: report.findings.filter((f) => f.where.startsWith(root)), report };
 }
 

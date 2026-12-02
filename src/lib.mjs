@@ -21,6 +21,34 @@ export function homeDir() {
 }
 export const p = (...a) => path.join(homeDir(), ...a);
 
+/** The Desktop folder from `reg query "…\User Shell Folders" /v Desktop` output, with %VARS% expanded; null if unknown. */
+export function desktopFromRegistry(out, env = process.env) {
+  const m = String(out).match(/^\s*Desktop\s+REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m);
+  if (!m) return null;
+  const vars = Object.fromEntries(Object.entries(env).map(([k, v]) => [k.toUpperCase(), v]));
+  let bad = false;
+  const val = m[1].replace(/%([^%]+)%/g, (_, k) => { const v = vars[k.toUpperCase()]; if (v == null) bad = true; return v ?? ""; });
+  return bad ? null : val;
+}
+const isDir = (d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
+/**
+ * Full reports: Desktop/implant-scan-reports. Windows can move the Desktop (OneDrive, OneDrive for work): the real
+ * place is read from the registry, used when it exists inside the user folder (so a test's fake home never writes to
+ * the real Desktop). Otherwise OneDrive\Desktop when it exists, else Desktop.
+ */
+export function reportsDir() {
+  const home = os.homedir();
+  let desk = null;
+  if (IS_WIN) {
+    const r = spawnSync("reg", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders", "/v", "Desktop"], { encoding: "utf8", timeout: 10000, windowsHide: true });
+    const d = desktopFromRegistry(r.stdout || "");
+    const rel = d ? path.relative(home.toLowerCase(), d.toLowerCase()) : "..";
+    if (d && !rel.startsWith("..") && !path.isAbsolute(rel) && isDir(d)) desk = d;
+  }
+  desk ||= [path.join(home, "OneDrive", "Desktop"), path.join(home, "Desktop")].find(isDir) || path.join(home, "Desktop");
+  return path.join(desk, "implant-scan-reports");
+}
+
 /** SHA-256 hashes from a release folder's known-detectors.json (our own detector code). Bad or missing file: none. */
 export function knownDetectorHashes(dir) {
   const list = readJson(path.join(dir, "known-detectors.json"), null)?.sha256;

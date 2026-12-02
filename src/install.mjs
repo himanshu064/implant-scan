@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Installs implant-scan from this (unzipped release) folder:  node install.mjs
 //   --yes          no questions (sets up the log-in item unless --no-login)
-//   --no-login     don't set up "scan or skip" at log-in
+//   --no-login     don't set up the scan at log-in
 //   --dev          allow installing an unsigned development copy (from src/)
 //   --no-path      don't add the command folder to the user PATH (Windows: the registry is not redirected by a
 //                  fake HOME/LOCALAPPDATA, so tests must pass this or they edit the real user PATH)
@@ -79,7 +79,7 @@ async function main() {
 
   // Log-in item
   let want = !args.has("--no-login");
-  if (want && interactive) want = (await askKey(`\nSet up "scan or skip" at every log-in? [Y/n] `)).toLowerCase() !== "n";
+  if (want && interactive) want = (await askKey(`\nScan at every log-in (Esc stops it)? [Y/n] `)).toLowerCase() !== "n";
   if (want) {
     const r = runProg(process.execPath, [path.join(dest, "cli.mjs"), "install-login"], { inherit: true });
     if (r.code !== 0) say(red("Could not set up the log-in item; run `implant-scan install-login` later."));

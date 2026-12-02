@@ -46,7 +46,7 @@ function run(bin, extraArgs = []) {
     input: "n\n",
   });
   const read = (n) => { const f = path.join(calls, `${n}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
-  return { r, root, read, quarantine: path.join(home, ".is", "quarantine"), reports: path.join(home, ".is", "reports") };
+  return { r, root, read, quarantine: path.join(home, ".is", "quarantine"), reports: path.join(home, "Desktop", "implant-scan-reports") };
 }
 
 const NO_BYPASS = /dangerously|bypass|skip-permissions|yolo/i;

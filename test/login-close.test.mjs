@@ -70,3 +70,51 @@ test("askKey in a terminal: a key before the timeout closes it at once", { skip:
   assert.equal(r.key, "x", JSON.stringify(r));
   assert.ok(r.ms < 10000, JSON.stringify(r));
 });
+
+// Esc in the boot window: stops the running scan, counts down "Closing in 5 4 3 2 1" and ends (exit 0, no report).
+// IMPLANT_SCAN_TEST_SLOW_SCAN_MS (tests only) stands in for a long scan, so Esc lands while it is still running.
+/** Run the boot window in a real terminal, press `keys` after 3 s; returns the screen text and how long it took. */
+async function escRun(keys, slowMs = 60000) {
+  const home = tmp("lesc");
+  const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+  const cmd = [process.execPath, path.join(SRC, "cli.mjs"), "--login", "--no-update", "--scan-only", "--agent", "none", "--roots", tmp("empty")].map(q).join(" ");
+  const env = `HOME=${q(home)} IMPLANT_SCAN_HOME=${q(path.join(home, ".implant-scan"))} IMPLANT_SCAN_TEST_SLOW_SCAN_MS=${slowMs}`;
+  const scr = IS_MAC ? `script -q /dev/null /usr/bin/env ${env} ${cmd}` : `script -qec ${q(`env ${env} ${cmd}`)} /dev/null`;
+  const t0 = Date.now();
+  const res = await new Promise((resolve) => {
+    const c = spawn("/bin/sh", ["-c", `(sleep 3; printf ${q(keys)}; sleep 20) | ${scr}`], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+    let out = "", finished = false;
+    const done = () => { if (finished) return; finished = true; clearTimeout(kill); try { process.kill(-c.pid, "SIGKILL"); } catch {} resolve(out); };
+    const kill = setTimeout(done, 40000);
+    c.stdout.on("data", (d) => {
+      out += d;
+      // the program has ended (countdown done, or the stand-in scan ended): `script` and the feeding sleep are killed
+      const t = out.replace(/\r/g, "");
+      if (/Closing in 5 4 3 2 1\n/.test(t) || /scanner failed|Result:/.test(t)) setTimeout(done, 500);
+    });
+    c.stderr.on("data", (d) => { out += d; });
+    c.on("exit", done);
+  });
+  return { out: res.replace(/\x1b\[[0-9;]*m/g, "").replace(/\r/g, ""), ms: Date.now() - t0 };
+}
+function assertStopped({ out, ms }) {
+  assert.match(out, /Press Esc to stop/, out);
+  assert.match(out, /Scan stopped/, out);
+  assert.match(out, /Closing in 5 4 3 2 1/, out);
+  assert.doesNotMatch(out, /Result:|scanner failed/, "a stopped scan has no result");
+  assert.ok(ms < 30000, `Esc stops at once (not after the 60 s scan): ${ms} ms`);
+}
+
+test("--login: Esc stops the scan, counts down 5 4 3 2 1, then ends", { skip: IS_WIN, timeout: 60000 }, async () => {
+  assertStopped(await escRun("\x1b"));
+});
+test("--login: Esc pressed twice quickly (both arrive at once) still stops the scan", { skip: IS_WIN, timeout: 60000 }, async () => {
+  assertStopped(await escRun("\x1b\x1b"));
+});
+test("--login: an arrow key (also starts with the Esc byte) does not stop the scan", { skip: IS_WIN, timeout: 60000 }, async () => {
+  // an 8 s stand-in scan: it runs to its end (it writes no report, so the run then ends with "scanner failed")
+  const { out, ms } = await escRun("\x1b[A", 8000);
+  assert.match(out, /Press Esc to stop/, out);
+  assert.doesNotMatch(out, /Scan stopped|Closing in/, out);
+  assert.ok(ms >= 8000, `the scan was not cut short: ${ms} ms`);
+});

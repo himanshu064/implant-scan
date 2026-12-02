@@ -8,7 +8,7 @@
  *
  *   node implant-scan.mjs [folders...]          scan these folders for infected repos (default: your home folder)
  *   --deep                                      also look inside node_modules (slower)
- *   --report <base>                             write <base>.txt and <base>.json (default: Desktop/implant-scan-report-<host>-<time>)
+ *   --report <base>                             write <base>.txt and <base>.json (default: Desktop/implant-scan-reports/implant-scan-report-<host>-<time>)
  *   --allowlist <file.json>                     ignore findings on files whose SHA-256 is listed ({"sha256": [...]} or [{ "sha256": ... }])
  *   --quiet                                     no progress lines on stderr
  *   --cache <file.json>                         skip files found clean before and unchanged since (size + dates)
@@ -581,9 +581,10 @@ console.log(report);
 
 let base = opt.report;
 if (!base) {
-  const desk = [path.join(HOME, "OneDrive", "Desktop"), path.join(HOME, "Desktop")].find((d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) || HOME;
+  // Desktop/implant-scan-reports, created if missing (the same folder as the implant-scan command)
+  const desk = [path.join(HOME, "OneDrive", "Desktop"), path.join(HOME, "Desktop")].find((d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) || path.join(HOME, "Desktop");
   const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
-  base = path.join(desk, `implant-scan-report-${os.hostname().replace(/[^\w.-]/g, "_")}-${stamp}`);
+  base = path.join(desk, "implant-scan-reports", `implant-scan-report-${os.hostname().replace(/[^\w.-]/g, "_")}-${stamp}`);
 }
 try {
   fs.mkdirSync(path.dirname(base), { recursive: true });
