@@ -24,7 +24,7 @@ import {
   IS_WIN, IS_MAC, HERE, SAFE_NAME, homeDir, p, reportsDir, readJson, knownDetectorHashes, writeJson, loadConfig, saveConfig, mkdirTracked, sha256File,
   keyFingerprint, verifyBuffer, verifyFolder, cmpVersion, which, runProg, isAllDrives, listDrives, expandRoots, red, green, yellow, dim, bold, say, askKey, logLine,
 } from "./lib.mjs";
-import { unlockTree, removeFromWinPath, removeCreatedDirs, removeClaudeTraces, removeCodexTraces } from "./uninstall.mjs";
+import { unlockTree, removeFromWinPath, removeCreatedDirs, removeClaudeTraces, removeCodexTraces, trustClaudeFolder } from "./uninstall.mjs";
 import { cleanFindings, reposToCommit, repoOf, shellQuote } from "./clean.mjs";
 
 // IMPLANT_SCAN_TEST_LOGIN_NAME: tests only. The registry / launchd are not redirected by a fake HOME, so tests use
@@ -492,6 +492,9 @@ function startAgent(agent, ctx) {
     // run, and trusting it loads that repo's own .claude skills/commands and git settings. Auto mode reads and cleans
     // flagged files by full path without it (checked with 2.1.334 on 2 Dec 2026, no denials).
     a = [prompt, "--append-system-prompt-file", rulesFile, ...(auto ? ["--permission-mode", "auto"] : []), "--disallowedTools=Bash(git push:*)"];
+    // Mark implant-scan's own folder (and only it) as trusted, so the one "Quick safety check: trust this folder?" never
+    // appears. Checked with the real Claude Code 2.1.334 (2 Dec 2026): with the mark, no question.
+    try { if (trustClaudeFolder(work)) logLine(`agent: marked ${work} as trusted for Claude Code`); } catch {}
   }
   // Codex: approvals answered by its automatic reviewer, in the workspace-write sandbox (network off: no push). The
   // sandbox only lets it write inside its folders, so the flagged folders are added (Codex asks no trust question for them).

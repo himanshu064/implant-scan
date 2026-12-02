@@ -79,6 +79,30 @@ function editJson(file, edit) {
 }
 
 /**
+ * Mark ONE folder (implant-scan's own) as trusted in ~/.claude.json, so Claude Code does not ask "Quick safety check:
+ * trust this folder?". This is the way Claude Code's docs give to trust a folder by hand:
+ * projects["<folder>"].hasTrustDialogAccepted = true (https://code.claude.com/docs/en/permissions.md). Never creates
+ * the file (Claude Code makes it on its first run), never touches a file it cannot read, keeps everything else, and
+ * writes in one step. The key is the real path, with / also on Windows, as Claude Code writes it. Returns true if added.
+ */
+// Claude Code keeps .claude.json in CLAUDE_CONFIG_DIR when that is set, else in the home folder
+const claudeJson = (home) => path.join(process.env.CLAUDE_CONFIG_DIR || home, ".claude.json");
+export function trustClaudeFolder(dir, home = os.homedir()) {
+  let key; try { key = fs.realpathSync.native(dir); } catch { return false; }
+  if (IS_WIN) key = key.replace(/\\/g, "/");
+  return editJson(claudeJson(home), (j) => {
+    if (!j || typeof j !== "object" || Array.isArray(j)) return 0;
+    if (j.projects !== undefined && (typeof j.projects !== "object" || j.projects === null || Array.isArray(j.projects))) return 0;
+    j.projects ||= {};
+    const cur = j.projects[key];
+    if (cur && typeof cur !== "object") return 0;
+    if (cur?.hasTrustDialogAccepted === true) return 0;
+    j.projects[key] = { ...(cur || {}), hasTrustDialogAccepted: true };
+    return 1;
+  }) > 0;
+}
+
+/**
  * Claude Code: the project folder(s) named after the session folder, that session's file-history / session-env /
  * todos / debug entries, its lines in history.jsonl and its entries under "projects" in ~/.claude.json.
  */
@@ -107,12 +131,12 @@ export function removeClaudeTraces(sessionRoot, home = os.homedir()) {
   }
   const h = filterLines(path.join(claude, "history.jsonl"), (j) => (typeof j.project === "string" && under(j.project, sessionRoot)) || ids.has(j.sessionId));
   if (h) out.push(`${path.join(claude, "history.jsonl")} (${h} line(s))`);
-  const c = editJson(path.join(home, ".claude.json"), (j) => {
+  const c = editJson(claudeJson(home), (j) => {
     let n = 0;
     for (const k of Object.keys(j.projects || {})) if (under(k, sessionRoot)) { delete j.projects[k]; n++; }
     return n;
   });
-  if (c) out.push(`${path.join(home, ".claude.json")} (${c} project entr${c === 1 ? "y" : "ies"})`);
+  if (c) out.push(`${claudeJson(home)} (${c} project entr${c === 1 ? "y" : "ies"})`);
   return out;
 }
 

@@ -34,7 +34,8 @@ export const pad = (n) => " ".repeat(n);
 
 /** Run a node script, returning { code, out, err }. */
 export function node(script, args = [], { env = {}, input, cwd, timeout = 180000 } = {}) {
-  const r = spawnSync(process.execPath, [script, ...args], { env: { ...process.env, ...env }, input, cwd, encoding: "utf8", timeout, maxBuffer: 64 << 20 });
+  // CLAUDE_CONFIG_DIR cleared: a test must never reach the developer's real Claude Code settings
+  const r = spawnSync(process.execPath, [script, ...args], { env: { ...process.env, CLAUDE_CONFIG_DIR: "", ...env }, input, cwd, encoding: "utf8", timeout, maxBuffer: 64 << 20 });
   return { code: r.status, out: r.stdout || "", err: r.stderr || "", error: r.error };
 }
 

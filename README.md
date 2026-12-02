@@ -101,7 +101,7 @@ These come from macOS, Windows or Claude Code, not from implant-scan. They are e
 |---|---|
 | macOS: **"Terminal would like to access files in your Desktop / Documents / Downloads folder"** | **Allow**. Otherwise those folders are not scanned. |
 | macOS: **"Background Items Added"** notice | That is the log-in scan you just turned on. Nothing to do. |
-| Claude Code: **"Do you trust the files in this folder?"** for implant-scan's own folder (`~/.implant-scan`, Windows `%LOCALAPPDATA%\implant-scan`) | **Yes, I trust this folder**. Claude always starts in this same folder, so it asks only the first time. The flagged (infected) folders are never given to Claude as folders, so it never asks to trust them: it reads and cleans those files by their full path. |
+| Claude Code: **"Quick safety check: Is this a project you created or one you trust?"** | You should not see it any more. implant-scan marks only its own folder (`~/.implant-scan`, Windows `%LOCALAPPDATA%\implant-scan`) as trusted in Claude's `.claude.json`, the way Claude Code's docs describe, right before it opens Claude. If it still appears for that folder, answer **Yes, I trust this folder**. The flagged (infected) folders are never marked or given to Claude as folders: it reads and cleans those files by their full path. Uninstall removes the mark. |
 | Claude Code: asks to turn on **auto mode**, or asks to allow a step | **Yes**. implant-scan starts Claude in auto mode and has already blocked `git push`. |
 | Claude Code: **"This Claude Code has no auto mode"** (printed by implant-scan) | Claude still works, but asks before every step. Run `claude update` to fix it. |
 

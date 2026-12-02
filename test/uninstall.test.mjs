@@ -40,7 +40,7 @@ function fakeHome() {
   write(path.join(home, ".claude", "projects", "D--my-project", "11111111-2222-3333-4444-555555555555.jsonl"), '{"x":1}\n');
   write(path.join(home, ".claude", "history.jsonl"), JSON.stringify({ display: "hi", project: path.join(home, "my-project"), sessionId: "11111111-2222-3333-4444-555555555555" }) + "\n");
   write(path.join(home, ".claude.json"), JSON.stringify({ numStartups: 3, projects: { [path.join(home, "my-project").replace(/\\/g, "/")]: { allowedTools: [] } } }, null, 2));
-  const env = { HOME: home, USERPROFILE: home, LOCALAPPDATA: local, IMPLANT_SCAN_HOME: "", IMPLANT_SCAN_TEST_LOGIN_NAME: "test" };
+  const env = { HOME: home, USERPROFILE: home, LOCALAPPDATA: local, IMPLANT_SCAN_HOME: "", IMPLANT_SCAN_TEST_LOGIN_NAME: "test", CLAUDE_CONFIG_DIR: "" };
   delete env.IMPLANT_SCAN_HOME;
   return { home, env, dest: IS_WIN ? path.join(local, "implant-scan") : path.join(home, ".implant-scan") };
 }
