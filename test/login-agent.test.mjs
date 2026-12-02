@@ -62,13 +62,13 @@ function runWithAgents(spec, extra = []) {
   return { r, argv, home };
 }
 
-test("agent order: Claude Code first, with our rules file and the flagged folder; never a bypass flag", { skip: IS_WIN }, () => {
+test("agent order: Claude Code first, with our rules file and no extra folders; never a bypass flag", { skip: IS_WIN }, () => {
   const { r, argv } = runWithAgents({ claude: true, codex: true });
   assert.equal(argv[0], "claude", r.out + r.err);
   assert.match(argv[1], /found [1-9][0-9]* new finding\(s\)/, "prompt first"); // other processes on the machine may add findings
   assert.ok(argv.includes("--append-system-prompt-file"));
   assert.ok(argv[argv.indexOf("--append-system-prompt-file") + 1].endsWith("AGENTS.md"));
-  assert.ok(argv.some((a) => a.startsWith("--add-dir=")));
+  assert.ok(!argv.some((a) => a.startsWith("--add-dir")), "no extra folders: each one is a Claude question at every run");
   assert.ok(!argv.some((a) => /dangerously|bypass|skip-permissions/i.test(a)));
 }, { timeout: 120000 });
 
@@ -76,7 +76,9 @@ test("agent fallback: Claude missing/broken -> Codex with auto-review in the wor
   const { r, argv } = runWithAgents({ claude: false, codex: true });
   assert.equal(argv[0], "codex", r.out + r.err);
   assert.deepEqual(argv.slice(1, 3), ["--approve-for-me", "-C"]);
-  assert.ok(fs.existsSync(path.join(argv[3], "AGENTS.md")), "rules written as AGENTS.md in Codex's folder");
+  assert.ok(fs.existsSync(path.join(argv[3], "session")), "Codex starts in implant-scan's own folder (the same at every run)");
+  const rules = argv.at(-1).match(/follow the rules in (.+AGENTS\.md)\./);
+  assert.ok(rules && fs.existsSync(rules[1]), "the prompt names the rules file: " + argv.at(-1));
   assert.ok(!argv.some((a) => /dangerously|bypass|skip-permissions|yolo/i.test(a)));
 }, { timeout: 120000 });
 

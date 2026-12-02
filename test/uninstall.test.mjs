@@ -86,7 +86,7 @@ function installAndUse() {
   const c = node(path.join(s.dest, "cli.mjs"), ["--no-update", "--roots", root, "--agent", "claude"], { env: { ...s.env, PATH, IMPLANT_SCAN_ASSUME_TTY: "1" }, input: "n\n" });
   assert.match(c.out, /Removed the malware/, c.out + c.err);
   assert.match(c.out, /Opening claude/, "the agent ran: " + c.out);
-  assert.ok(fs.readdirSync(path.join(s.home, ".claude", "projects")).some((d) => /implant-scan-session/.test(d)), "agent left its records");
+  assert.ok(fs.readdirSync(path.join(s.home, ".claude", "projects")).some((d) => /-implant-scan$/.test(d)), "agent left its records (it runs in implant-scan's own folder)");
   return { ...s, before };
 }
 function runCommand(s, args) {

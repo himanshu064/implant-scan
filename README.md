@@ -101,7 +101,7 @@ These come from macOS, Windows or Claude Code, not from implant-scan. They are e
 |---|---|
 | macOS: **"Terminal would like to access files in your Desktop / Documents / Downloads folder"** | **Allow**. Otherwise those folders are not scanned. |
 | macOS: **"Background Items Added"** notice | That is the log-in scan you just turned on. Nothing to do. |
-| Claude Code: **"Do you trust the files in this folder?"** | **Yes, proceed**. Each clean-up runs in a new session folder made by implant-scan, so Claude asks this every time. |
+| Claude Code: **"Do you trust the files in this folder?"** for implant-scan's own folder (`~/.implant-scan`, Windows `%LOCALAPPDATA%\implant-scan`) | **Yes, I trust this folder**. Claude always starts in this same folder, so it asks only the first time. The flagged (infected) folders are never given to Claude as folders, so it never asks to trust them: it reads and cleans those files by their full path. |
 | Claude Code: asks to turn on **auto mode**, or asks to allow a step | **Yes**. implant-scan starts Claude in auto mode and has already blocked `git push`. |
 | Claude Code: **"This Claude Code has no auto mode"** (printed by implant-scan) | Claude still works, but asks before every step. Run `claude update` to fix it. |
 
@@ -122,9 +122,16 @@ implant-scan --scan-only
 | `implant-scan set-roots ~/work,~/clients` | Always scan only these folders (`set-roots all-drives` to undo) |
 | `implant-scan --full` | Read every file again, not only new or changed ones |
 | `implant-scan --git` | Also clean up git (see the warning below) |
-| `implant-scan allow <file>` | Mark a file as safe, so it isn't reported again |
+| `implant-scan allow <file>` | Mark a file as safe, so it isn't reported again (until it changes) |
+| `implant-scan unallow <file>` | Undo `allow`, also for a file the AI agent marked as a false positive |
 | `implant-scan version` | Show version and update info |
 | `implant-scan uninstall` | Remove implant-scan completely |
+
+**False positives are remembered.** When the AI agent reads a flagged file in full and finds it harmless (for
+example your own clean-up script that only contains the marker text as a search term), it lists the file, and
+when the agent session ends implant-scan adds it to the trusted list, exactly like `allow`. That file is not
+reported again while it stays unchanged; if it changes by one byte, it is checked again. Every report ends with
+the list of these files, so nothing is hidden, and `implant-scan unallow <file>` undoes one.
 
 **Careful with `--git` and `--prune-only`.** They **delete local branches** whose branch on GitHub is gone, even
 unmerged ones. The plain `implant-scan` command never touches git.

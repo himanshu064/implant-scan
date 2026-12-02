@@ -229,8 +229,7 @@ test("Claude gets the prompt FIRST and multi-value flags in --flag=value form (e
   assert.match(argv[0], /new finding/, "prompt must be the first argument");
   assert.ok(argv.includes("--permission-mode") && argv[argv.indexOf("--permission-mode") + 1] === "auto");
   assert.ok(argv.some((a) => a === "--disallowedTools=Bash(git push:*)"));
-  assert.ok(argv.some((a) => a.startsWith("--add-dir=") && a.endsWith(path.join("app"))));
-  assert.ok(!argv.includes("--add-dir"), "no space-separated --add-dir");
+  assert.ok(!argv.some((a) => a.startsWith("--add-dir")), "no --add-dir for Claude, so nothing can swallow the prompt (see agent-shim test)");
 });
 
 // ---------- scanner gaps ----------

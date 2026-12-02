@@ -90,7 +90,7 @@ export function removeClaudeTraces(sessionRoot, home = os.homedir()) {
   const ids = new Set();
   let dirs = []; try { dirs = fs.readdirSync(projects); } catch {}
   for (const d of dirs) {
-    if (d !== enc && !d.startsWith(enc + "-")) continue;
+    if (d !== enc && !d.startsWith(enc + "-session-")) continue; // the agent's folder, or an older per-run session folder
     try { for (const f of fs.readdirSync(path.join(projects, d))) { const m = f.match(/^([0-9a-f-]{36})(\.jsonl)?$/i); if (m) ids.add(m[1]); } } catch {}
     fs.rmSync(path.join(projects, d), { recursive: true, force: true });
     out.push(path.join(projects, d));
